@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Image Enhancer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; }
+        
+        .drop-zone { 
+            border: 2px dashed #e2e8f0; 
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+        }
+        .drop-zone:hover, .drop-zone.active { 
+            border-color: #3b82f6; 
+            background-color: #f8fafc;
+            transform: translateY(-2px);
+        }
+
+        .comparison-container {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            overflow: hidden;
+            border-radius: 0.75rem;
+            background: #f1f5f9;
+        }
+        .comparison-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .comparison-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 2;
+            border-right: 2px solid white;
+        }
+
+        #compareAfter {
+            width: var(--container-width, 100%);
+            max-width: none;
+        }
+        
+        .comparison-slider {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 2px;
+            background: white;
+            cursor: ew-resize;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+        .slider-handle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 36px;
+            height: 36px;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2);
+        }
+
+        .tab-btn.active {
+            color: #2563eb;
+            background: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+    <div class="max-w-7xl mx-auto px-6 py-12">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Sidebar -->
+            <div class="lg:col-span-4 space-y-6">
+                <div id="dropZone" class="drop-zone bg-white rounded-2xl p-10 text-center cursor-pointer shadow-sm group">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl mb-6">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800 mb-2">Загрузить фото</h3>
+                    <p class="text-sm text-slate-400">Нажмите или перетащите файл</p>
+                    <input type="file" id="fileInput" class="hidden" accept="image/*">
+                </div>
+
+                <div id="statusCard" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 hidden">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800">Обработка</h3>
+                        <span id="taskStatus" class="text-xs font-bold px-2 py-1 bg-blue-50 text-blue-600 rounded-md">Готово</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-2">
+                        <div id="progressBar" class="bg-blue-600 h-full w-0 transition-all duration-300"></div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 rounded-2xl p-6 text-white shadow-xl">
+                    <h3 class="font-bold mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" stroke-width="2"/></svg>
+                        Качество
+                    </h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-white/5 p-3 rounded-xl border border-white/10">
+                            <p class="text-[10px] text-slate-400 uppercase font-bold">PSNR</p>
+                            <div id="qualityResult" class="text-xl font-mono font-bold text-blue-400">-- дБ</div>
+                        </div>
+                        <div class="bg-white/5 p-3 rounded-xl border border-white/10">
+                            <p class="text-[10px] text-slate-400 uppercase font-bold">Время</p>
+                            <div id="processingTime" class="text-xl font-mono font-bold text-slate-200">-- с</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Workspace -->
+            <div class="lg:col-span-8">
+                <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden flex flex-col h-full min-h-[600px]">
+                    <div class="px-6 py-4 border-b flex items-center justify-between">
+                        <div class="flex bg-slate-100 p-1 rounded-xl">
+                            <button id="tabResult" class="tab-btn active px-4 py-2 text-sm font-bold rounded-lg transition-all">Результат</button>
+                            <button id="tabCompare" class="tab-btn px-4 py-2 text-sm font-bold text-slate-500 rounded-lg transition-all">Сравнение</button>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <div id="imageInfo" class="hidden text-xs font-bold text-slate-400">-- x -- PX</div>
+                            <a id="downloadBtn" href="#" class="px-6 py-2 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 disabled:opacity-50 pointer-events-none" download="enhanced.jpg">Скачать</a>
+                        </div>
+                    </div>
+
+                    <div class="flex-grow p-6 bg-[#fafafa] relative flex items-center justify-center">
+                        <div id="emptyState" class="text-center text-slate-400">
+                            <p>Загрузите фото для начала</p>
+                        </div>
+
+                        <div id="resultView" class="hidden w-full h-full flex items-center justify-center">
+                            <img id="mainPreview" class="max-w-full max-h-[500px] object-contain rounded-lg shadow-xl" alt="Result">
+                        </div>
+
+                        <div id="compareView" class="hidden w-full h-full flex items-center justify-center">
+                            <div id="compContainer" class="comparison-container shadow-xl">
+                                <img id="compareBefore" class="comparison-img" alt="Before">
+                                <div id="compareAfterWrap" class="comparison-overlay">
+                                    <img id="compareAfter" class="comparison-img" alt="After">
+                                </div>
+                                <div id="slider" class="comparison-slider">
+                                    <div class="slider-handle">
+                                        <svg class="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" transform="rotate(90 10 10)"/><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" transform="rotate(-90 10 10)"/></svg>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="loader" class="hidden absolute inset-0 glass-panel flex flex-col items-center justify-center z-30">
+                            <div class="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+                            <p class="font-bold text-blue-900">Улучшаем детали...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script type="module" src="src/main.ts"></script>
+</body>
+</html>
